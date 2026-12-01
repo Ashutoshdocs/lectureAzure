@@ -1,0 +1,2 @@
+Stored Access Policy Demonstration
+This file is used to test a read-only service SAS.
