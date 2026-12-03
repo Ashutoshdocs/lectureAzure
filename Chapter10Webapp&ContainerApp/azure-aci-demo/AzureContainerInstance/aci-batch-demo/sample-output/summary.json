@@ -1,0 +1,39 @@
+{
+  "job_id": "sales-report-demo",
+  "executed_on": "aci-sales-report-demo",
+  "completed_at_utc": "2026-12-03T10:30:52+00:00",
+  "duration_seconds": 3.0,
+  "files_processed": [
+    "sales_2026-09.csv",
+    "sales_2026-10.csv",
+    "sales_2026-11.csv"
+  ],
+  "rows_total": 1200,
+  "rows_invalid": 0,
+  "grand_total_revenue": 1614400.0,
+  "revenue_by_region": {
+    "East": 473060.0,
+    "North": 332760.0,
+    "South": 376760.0,
+    "West": 431820.0
+  },
+  "revenue_by_month": {
+    "2026-09": 551085.0,
+    "2026-10": 543910.0,
+    "2026-11": 519405.0
+  },
+  "revenue_by_product": {
+    "Laptop": 1129650.0,
+    "Monitor": 300960.0,
+    "Headset": 95475.0,
+    "Keyboard": 58365.0,
+    "Mouse": 29950.0
+  },
+  "units_by_product": {
+    "Headset": 1273,
+    "Keyboard": 1297,
+    "Laptop": 1329,
+    "Monitor": 1368,
+    "Mouse": 1198
+  }
+}
