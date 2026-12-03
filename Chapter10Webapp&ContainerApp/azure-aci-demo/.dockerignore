@@ -1,7 +1,0 @@
-.git
-__pycache__/
-*.pyc
-.venv/
-README.md
-scripts/
-docs/

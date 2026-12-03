@@ -1,5 +1,0 @@
-[2026-12-03T10:30:52Z] ============================================================
-[2026-12-03T10:30:52Z] BATCH JOB STARTED  job_id=failing-demo  host=local
-[2026-12-03T10:30:52Z] input_dir=/mnt/data/input  output_dir=/mnt/data/output
-[2026-12-03T10:30:52Z] ============================================================
-[2026-12-03T10:30:52Z] FORCE_FAIL=true -> simulating a failure, exiting with code 1
