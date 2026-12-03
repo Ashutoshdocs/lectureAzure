@@ -1,239 +1,228 @@
-# Practical 2 – ACI CSV Processing Job with Azure Blob Storage
+# Practical 2 – Reusable ACI CSV Processor with Azure Blob Storage
 
 ## Objective
 
-Demonstrate ACI as an on-demand container execution service and persist its output in Azure Blob Storage.
+Build one reusable Docker image and use it to process many different CSV files without rebuilding the image.
 
-The container:
-1. Starts from a Docker image in ACR.
-2. Reads `employees.csv`.
-3. Calculates employee count, average monthly salary, payroll total, and department-level averages.
-4. Writes an enriched CSV file to its local `/output` directory.
-5. Authenticates to Azure Storage using the ACI system-assigned managed identity.
-6. Uploads the result to a private Blob container.
-7. Exits successfully using restart policy `Never`.
-
-**Key teaching point:** the container's local filesystem is temporary. Blob Storage keeps the output after the ACI job has completed and the container group is deleted.
+- Upload input CSV files to a private Blob container.
+- Start one ACI job per CSV file.
+- ACI downloads the requested file using a user-assigned managed identity.
+- Python processes it and uploads the result to a separate private Blob container.
+- The job exits with restart policy `Never`.
+- Blob output persists after the ACI job is deleted.
 
 ## Architecture
 
 ```text
-                    Azure Container Registry
-                              |
-                              | pulls image
-                              v
-                    Azure Container Instance
-                    (system-assigned identity)
-                    restartPolicy: Never
-                              |
-                              v
-                      Python CSV processor
-                       |              |
-                reads input       writes result
-                       |              |
-                 employees.csv   /output/result.csv
-                                      |
-                                      | HTTPS + managed identity
-                                      v
-                           Azure Blob Storage
-                           private container
-                           processed-results/
-                           employee_salary_analysis.csv
+Local CSV files
+  employees-a.csv / employees-b.csv / ...
+          |
+          | upload
+          v
+Storage Account
+  input/                       processed/
+  employees-a.csv              employees-a_processed.csv
+  employees-b.csv              employees-b_processed.csv
+          |                           ^
+          | download                  | upload
+          v                           |
+       ACI job A                  ACI job B
+       same image                 same image
+       input=employees-a.csv      input=employees-b.csv
+          \                         /
+           \---- ACR image v1 -----/
+                     |
+          User-assigned managed identity
+          Storage Blob Data Contributor
 ```
-
-## Azure resources
-
-| Resource | Purpose |
-|---|---|
-| Resource Group | Holds lab resources |
-| Azure Container Registry | Stores CSV processor image |
-| Azure Container Instance | Executes the one-off job |
-| Storage Account (StorageV2) | Stores processed output |
-| Blob container | Private destination for output CSV |
-| System-assigned managed identity | Allows ACI to upload without a storage key |
-| Storage Blob Data Contributor role | Grants blob write permissions |
 
 ## Prerequisites
 
-- Complete Practical 1 first, or use an existing ACR and resource group.
-- Azure CLI installed and logged in.
-- Permission to create Storage Accounts and ACI.
-- Permission to create role assignments (`Microsoft.Authorization/roleAssignments/write`) at the Storage Account scope. This commonly requires Owner or User Access Administrator, or an appropriately scoped custom role.
+- Azure CLI installed and logged in
+- Existing Azure Container Registry (ACR), or use a registry you already have
+- Permission to create Resource Groups, Storage Accounts, User Assigned Managed Identities, and role assignments
+- The signed-in user needs Blob data access to upload/download input and output files. Ask an administrator for `Storage Blob Data Contributor` on the Storage Account if required.
 
 ```bash
 az login
 az account show -o table
 ```
 
-## Step 1 – Set the ACR name from Practical 1
+## Step 1 – Configure names
+
+Choose a globally unique ACR name and Storage Account name.
 
 ```bash
-export RG="rg-aci-practicals"
-export ACR="<your-acr-name>"
+export RG="rg-aci-csv-demo"
 export LOCATION="centralindia"
+export ACR="<existing-acr-name>"
+export STORAGE="<unique-lowercase-storage-name>"
 ```
 
-## Step 2 – Deploy the storage-backed ACI job
+Storage account naming rules: 3–24 characters, lowercase letters and numbers, globally unique.
 
-From this folder:
+## Step 2 – Create infrastructure and build the image once
 
 ```bash
 chmod +x scripts/*.sh
-./scripts/deploy.sh
+./scripts/deploy-infrastructure.sh
 ```
 
-The script:
-- Creates a StorageV2 account with Standard_LRS.
-- Creates a private Blob container named `processed-results`.
-- Builds and pushes `employee-csv-processor:v2` to ACR.
-- Creates ACI with a system-assigned managed identity.
-- Assigns `Storage Blob Data Contributor` on the Storage Account to that identity.
-- Restarts the job after the role assignment is created.
+This creates:
+- StorageV2 account
+- Private `input` Blob container
+- Private `processed` Blob container
+- User-assigned managed identity
+- `Storage Blob Data Contributor` role assignment for that identity
+- One reusable ACR image: `aci-csv-processor:v1`
 
-The storage account name is generated by default. You can choose one yourself (3–24 lowercase letters/numbers, globally unique):
+The identity is created and granted access before any ACI job starts. This avoids starting a job before its Storage RBAC assignment exists.
+
+The script writes resource names to `scripts/lab.env`. Keep this file for subsequent commands.
+
+## Step 3 – Upload the first CSV
+
+A sample input file is included at `app/employees.csv`.
 
 ```bash
-export STORAGE="myuniqueacicsvstore123"
-./scripts/deploy.sh
+./scripts/upload-csv.sh app/employees.csv employees.csv
 ```
 
-The deployment script uses an account key only to create the initial private Blob container. The running ACI application does **not** receive or use that key. It authenticates to Blob Storage with managed identity.
-
-## Step 3 – Verify ACI job completion
+Upload another file later:
 
 ```bash
-az container show \
-  --resource-group "$RG" \
-  --name aci-csv-processing-job \
-  --query "{State:instanceView.state,ProvisioningState:provisioningState,PrincipalId:identity.principalId}" \
-  -o json
+./scripts/upload-csv.sh /path/to/another-employees.csv another-employees.csv
 ```
 
-The job may initially show `Pending` or `Running`. Wait until it reaches `Succeeded`.
+This changes only the Blob input data. It does not rebuild the Docker image.
 
-## Step 4 – Inspect the processing logs
+The CSV must have these column headers:
+
+```text
+employee_id,name,department,monthly_salary,years_experience
+```
+
+## Step 4 – Run ACI using the same image
 
 ```bash
-az container logs \
-  --resource-group "$RG" \
-  --name aci-csv-processing-job
+./scripts/run-job.sh employees.csv employees_processed.csv csv-job-001
 ```
 
-Look for:
-- `employees_processed`
-- `average_monthly_salary`
-- `total_monthly_payroll`
-- Department-level employee counts and averages
-- `Uploaded result to: https://...`
-- `JOB_COMPLETED_SUCCESSFULLY`
-
-If upload fails, inspect the identity and role assignment:
+Run another file with a second ACI job:
 
 ```bash
-az container show -g "$RG" -n aci-csv-processing-job --query identity -o json
-
-STORAGE_ID=$(az storage account show -g "$RG" -n "$STORAGE" --query id -o tsv)
-az role assignment list --scope "$STORAGE_ID" --all -o table
+./scripts/run-job.sh another-employees.csv another-employees_processed.csv csv-job-002
 ```
 
-Role assignment propagation can take several minutes. The application retries Blob uploads; if the job has already failed, restart it after permissions have propagated:
+Each job receives its input and output blob names as environment variables. Both jobs use the same ACR image version `v1`.
+
+## Step 5 – Check job status and logs
 
 ```bash
-az container restart -g "$RG" -n aci-csv-processing-job
+az container show -g "$RG" -n csv-job-001 \
+  --query "{State:instanceView.state,ProvisioningState:provisioningState}" -o table
+
+az container logs -g "$RG" -n csv-job-001
 ```
 
-## Step 5 – Verify the CSV in Blob Storage
+Wait for the container state to become `Succeeded`. The logs show the input blob, summary statistics, output blob, and `JOB_COMPLETED_SUCCESSFULLY`.
 
-The blob container is private. List blobs using your signed-in Azure identity:
+Repeat with `csv-job-002` for the second CSV.
+
+## Step 6 – Verify output files in Blob Storage
 
 ```bash
 az storage blob list \
   --account-name "$STORAGE" \
-  --container-name processed-results \
+  --container-name processed \
   --auth-mode login \
   --query "[].{Name:name,Size:properties.contentLength}" \
   -o table
 ```
 
-Download the processed CSV:
+Download an output:
 
 ```bash
-az storage blob download \
-  --account-name "$STORAGE" \
-  --container-name processed-results \
-  --name employee_salary_analysis.csv \
-  --file ./employee_salary_analysis.csv \
-  --auth-mode login \
-  --overwrite
+./scripts/download-result.sh employees_processed.csv
 ```
 
-If your signed-in user cannot list or download blobs, ask an administrator to grant your user the `Storage Blob Data Reader` role on the Storage Account or container. Management-plane Contributor alone does not automatically grant Blob data access.
+Or download another result:
 
-You can also open Azure Portal:
-1. Open the Storage Account printed by the deployment script.
+```bash
+./scripts/download-result.sh another-employees_processed.csv
+```
+
+In Azure Portal:
+1. Open the Storage Account.
 2. Select **Data storage → Containers**.
-3. Open `processed-results`.
-4. Confirm `employee_salary_analysis.csv` exists.
-5. Download it and inspect the enriched columns, including `annual_salary`.
+3. Open `input` to see original CSV files.
+4. Open `processed` to see generated output CSV files.
 
-## Step 6 – Modify the input data and run again
+## Step 7 – Demonstrate that no new image is needed
 
-Edit `app/employees.csv`, then run the deployment script again. It rebuilds the image with tag `v2`, replaces the previous ACI job group, and uploads to the same blob name, overwriting the previous result.
+For every new CSV:
+1. Upload it to the `input` container.
+2. Run `scripts/run-job.sh` with the new blob name and a unique ACI job name.
+3. Check logs and the output Blob.
 
-To retain each run separately, change `BLOB_NAME` in `scripts/deploy.sh` to a unique value for each run, for example `employee_salary_analysis-run2.csv`.
+Do not run `az acr build` again unless the Python processing code or its dependencies change.
 
-## Teach restart policies
+## Step 8 – Run multiple jobs
 
-- `Always`: restart the container when it exits; suitable for long-running services.
-- `OnFailure`: restart when the process fails.
-- `Never`: do not restart after the process exits; useful for run-to-completion tasks.
+You can start separate jobs for different input files:
 
-Discuss why this job needs no public IP and why its result must be stored outside the container if it needs to survive after the job ends.
+```bash
+./scripts/run-job.sh employees.csv employees_out.csv csv-job-a
+./scripts/run-job.sh another-employees.csv another_out.csv csv-job-b
+```
+
+For a classroom demonstration, run them one after another first. Then try starting separate commands in different terminals to observe independent ACI jobs. Consider subscription and regional quotas before running many jobs.
+
+## Identity and security explanation
+
+This project uses a **user-assigned managed identity**. It is created before ACI, and receives `Storage Blob Data Contributor` on the Storage Account. The same identity can be attached to each ACI job.
+
+The Python code uses `ManagedIdentityCredential` and does not receive a Storage Account key or connection string.
+
+The deployment script uses the Storage Account key only for initial private container creation. The ACI workload itself accesses Blob Storage through managed identity.
+
+The ACR admin account is used by the deployment script to pull the private image for this teaching lab. For production, use a hardened registry authentication design and least privilege.
 
 ## Troubleshooting
 
-| Issue | What to check |
+| Symptom | Check |
 |---|---|
-| `InaccessibleImage` | ACR name, image tag, registry credentials |
-| `AuthorizationPermissionMismatch` | ACI identity has `Storage Blob Data Contributor` at the Storage Account scope |
-| `AuthenticationFailed` | System-assigned identity exists and `STORAGE_ACCOUNT_URL` is correct |
-| Blob container not found | Check `BLOB_CONTAINER` and storage account |
-| Job failed | Inspect `az container logs` and `instanceView` |
-| Cannot list/download blob as yourself | Your user needs a Blob data role; Contributor is not sufficient |
+| `BlobNotFound` | Upload the exact input blob name to the `input` container |
+| `AuthorizationPermissionMismatch` | Check identity's `Storage Blob Data Contributor` role |
+| Managed identity authentication fails | Confirm UAMI is attached and `AZURE_CLIENT_ID` matches its client ID |
+| ACI cannot pull image | Check ACR name, image tag, and registry credentials |
+| CSV column error | Confirm all required headers and numeric salary/experience fields |
+| Output missing | Check ACI logs and wait for `Succeeded` |
 
-Useful commands:
+Useful checks:
 
 ```bash
-az container show -g "$RG" -n aci-csv-processing-job -o json
-az container logs -g "$RG" -n aci-csv-processing-job
-az storage account show -g "$RG" -n "$STORAGE" -o table
+az identity show -g "$RG" -n id-aci-csv-job -o json
+az role assignment list --scope "$(az storage account show -g "$RG" -n "$STORAGE" --query id -o tsv)" --all -o table
+az container list -g "$RG" -o table
 ```
 
 ## Cleanup
 
-Delete the job container group only:
+Delete the whole practical resource group when finished:
 
 ```bash
-./scripts/cleanup-job.sh
+./scripts/cleanup.sh
 ```
 
-The Storage Account and ACR remain so you can inspect the output and reuse the lab.
-
-After all practicals are complete, delete the shared resource group:
-
-```bash
-az group delete --name "$RG" --yes --no-wait
-```
-
-This deletes the ACI, Storage Account, Blob container, and ACR in that resource group. Confirm you have downloaded any output you want to keep.
+This deletes the Storage Account, Blob containers, managed identity, ACI groups and any other resources in the resource group. Download any output you want to keep first.
 
 ## Discussion questions
 
-1. Why is the output written to Blob Storage instead of relying on the container filesystem?
-2. What does a system-assigned managed identity do?
-3. Why does the ACI identity need `Storage Blob Data Contributor`?
-4. Why does the job not need a public IP?
-5. What does restart policy `Never` demonstrate?
-6. What happens to the Blob after the ACI container group is deleted?
-7. Why is a storage account key not passed into the running application?
-8. When might Azure Container Apps Jobs be a better fit?
+1. Why can the same Docker image process many CSV files?
+2. What is the difference between image contents and runtime environment variables?
+3. Why is the user-assigned identity created before the ACI jobs?
+4. Why are separate input and output Blob containers useful?
+5. What remains after an ACI job exits?
+6. Why does the application not need a Storage Account key?
+7. How would you schedule these jobs or trigger them when a new Blob arrives?
