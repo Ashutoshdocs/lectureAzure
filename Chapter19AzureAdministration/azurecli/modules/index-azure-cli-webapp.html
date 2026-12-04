@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Azure CLI App Service training website">
+  <title>Azure Cloud Lab | Module 13</title>
+  <style>
+    :root {
+      --navy: #10264a;
+      --blue: #1769aa;
+      --cyan: #24a6c7;
+      --ink: #1d2b3a;
+      --muted: #637386;
+      --paper: #f3f7fb;
+      --line: #dce6f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.6;
+    }
+    header {
+      padding: 17px 7%;
+      color: white;
+      background: linear-gradient(110deg, var(--navy), var(--blue));
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+    .brand-icon {
+      width: 38px; height: 38px; display: grid; place-items: center;
+      border-radius: 10px; background: #ffffff25; font-size: 21px;
+    }
+    .hero {
+      padding: 68px 7% 78px;
+      color: white;
+      background:
+        radial-gradient(circle at 86% 18%, #24a6c755, transparent 27%),
+        linear-gradient(110deg, var(--navy), var(--blue));
+    }
+    .eyebrow {
+      color: #a5edf5; text-transform: uppercase; letter-spacing: 2px;
+      font-size: 12px; font-weight: 800;
+    }
+    h1 {
+      max-width: 790px; margin: 13px 0;
+      font-size: clamp(36px, 5vw, 60px); line-height: 1.08;
+    }
+    .hero p { max-width: 700px; color: #dceaf7; font-size: 18px; }
+    .tag {
+      display: inline-block; margin-top: 18px; padding: 8px 14px;
+      border: 1px solid #ffffff66; border-radius: 999px; font-size: 13px;
+    }
+    main { width: min(1100px, 86%); margin: -32px auto 58px; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .card, .panel {
+      background: white; border: 1px solid var(--line); border-radius: 16px;
+      box-shadow: 0 10px 28px #10264a0e;
+    }
+    .card { padding: 22px; }
+    .card small { color: var(--blue); font-weight: 800; letter-spacing: 1px; }
+    .card h2 { margin: 7px 0 5px; font-size: 19px; }
+    .card p, .panel-intro { color: var(--muted); font-size: 14px; margin: 0; }
+    .panel { margin-top: 22px; padding: 28px; }
+    .panel h2 { color: var(--navy); margin: 0 0 8px; font-size: 24px; }
+    .steps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 22px; }
+    .step { background: #f7fafd; border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+    .step strong { display: block; color: var(--navy); margin-bottom: 4px; }
+    .step span { color: var(--muted); font-size: 14px; }
+    .notice {
+      margin-top: 20px; padding: 14px 16px; border-radius: 12px;
+      background: #eaf7f2; color: #176b4a; font-weight: 600;
+    }
+    footer { padding: 28px 7%; text-align: center; color: #7b8998; font-size: 13px; }
+    @media (max-width: 760px) {
+      .cards, .steps { grid-template-columns: 1fr; }
+      main { width: 90%; }
+      .hero { padding-top: 52px; }
+      .panel { padding: 21px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-icon">☁</span>
+      <span>Cloud Learning Lab</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">Module 13 · Azure CLI</div>
+    <h1>Deploy an Azure Web App</h1>
+    <p>
+      Learn how Azure App Service hosts web applications on managed infrastructure.
+      Create an App Service plan, deploy a Linux Web App, configure app settings,
+      publish a website package, and inspect application logs.
+    </p>
+    <span class="tag">Azure App Service · Linux · Python</span>
+  </section>
+
+  <main>
+    <section class="cards">
+      <article class="card">
+        <small>01 / COMPUTE</small>
+        <h2>App Service Plan</h2>
+        <p>Defines the compute tier, pricing, and capacity shared by the hosted applications.</p>
+      </article>
+      <article class="card">
+        <small>02 / HOSTING</small>
+        <h2>Linux Web App</h2>
+        <p>Provides a managed application endpoint without requiring you to administer a VM.</p>
+      </article>
+      <article class="card">
+        <small>03 / DEPLOYMENT</small>
+        <h2>ZIP Deployment</h2>
+        <p>Publishes the application code and website assets as a deployment package.</p>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h2>What this practical demonstrates</h2>
+      <p class="panel-intro">
+        This sample page is served by a small Python Flask application running on Azure App Service.
+      </p>
+      <div class="steps">
+        <div class="step">
+          <strong>Create the App Service plan</strong>
+          <span>Select a Linux hosting plan and its pricing tier.</span>
+        </div>
+        <div class="step">
+          <strong>Create the Web App</strong>
+          <span>Provision the managed application and its HTTPS hostname.</span>
+        </div>
+        <div class="step">
+          <strong>Configure app settings</strong>
+          <span>Set environment-specific values such as Training and AzureCLI.</span>
+        </div>
+        <div class="step">
+          <strong>Deploy and inspect</strong>
+          <span>Upload a ZIP package, open the site, and view application logs.</span>
+        </div>
+      </div>
+      <div class="notice">✓ If you can read this page from your Web App URL, the sample deployment is working.</div>
+    </section>
+  </main>
+
+  <footer>Azure CLI Training · Module 13 · Azure App Service</footer>
+</body>
+</html>
