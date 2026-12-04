@@ -1,68 +1,115 @@
-# Practical 2 – Random VM credentials, existing Key Vault, Bastion and managed identity
+# Practical 2 – Existing Key Vault, VM managed identity, RBAC and Azure Bastion
 
-## Learning objectives
+## Objective
 
-- Generate a random Linux VM username and password in Bash.
-- Store the password as a secret in an **existing** Azure Key Vault.
-- Deploy an Ubuntu VM with a system-assigned managed identity.
-- Deploy Azure Bastion and connect to a VM that has no public IP.
-- Use the VM's managed identity to retrieve a Key Vault secret.
+Deploy a private Ubuntu VM and Azure Bastion while using an **already existing Key Vault**. The workflow is:
 
-## Important design and security notes
+1. Generate a random VM administrator password.
+2. Save that password in the existing Key Vault.
+3. Deploy the VM with a system-assigned managed identity enabled.
+4. After the VM exists, retrieve its managed identity principal ID.
+5. Assign **Key Vault Secrets User** to that identity at the Key Vault scope.
+6. Connect to the VM through Bastion and use its managed identity to read the secret.
 
-- The Key Vault is **not created** by this practical. You provide its name and resource group.
-- The deployment operator needs permission to write a secret to the existing vault.
-- You stated that Key Vault permissions for the VM identity will already be configured. The VM's system-assigned identity is created during deployment, so pre-granting access to that *new principal* is not possible unless your process pre-creates/updates the role assignment after the identity exists. This practical therefore assumes your organization has a process that grants the VM identity the **Key Vault Secrets User** role (or equivalent secret-read permission) on the vault. The script does not create a role assignment.
-- The generated password is placed in Key Vault by `generator.sh` and passed securely to the deployment as a secure Bicep parameter. It is not printed. The script creates a temporary parameter file with restrictive permissions and removes it on exit.
-- Password-based SSH is enabled only for this lab because the requested demo is to use the generated username/password through the Bastion portal. For production, prefer SSH keys or Microsoft Entra SSH login and disable password authentication.
-- Bastion is deployed in `AzureBastionSubnet` (`/26`) and the VM has only a private IP. The VM has a system-assigned identity.
-- Bastion login and managed-identity secret retrieval are separate demonstrations: Bastion provides the administrative connection; the VM identity provides access to Key Vault from inside the VM.
+**The Bicep template does not create a Key Vault.** It creates the VM identity. The Bash script grants the identity permission only after deployment, because the system-assigned identity's principal ID does not exist before the VM is created.
 
 ## Architecture
 
-Operator workstation → Azure Bastion (public IP) → private Ubuntu VM  
-Private Ubuntu VM (system-assigned managed identity) → existing Key Vault secret
+```text
+Operator workstation
+   |
+   | generator.sh: save VM password to existing Key Vault
+   | deploy main.bicep
+   v
+Azure resource group
+   |-- VNet and subnets
+   |-- NSG and NIC
+   |-- Ubuntu VM (no public IP; system-assigned identity)
+   |-- Azure Bastion and public IP
+   |
+   | generator.sh reads VM principal ID after deployment
+   v
+Existing Key Vault
+   |-- VM administrator password secret
+   |-- Key Vault Secrets User role assigned to VM identity
+   ^
+   |
+Private Ubuntu VM -- az login --identity --> read secret
+```
+
+## Files
+
+- `main.bicep` – creates the VNet, NSG, NIC, private Ubuntu VM with system-assigned identity, and Bastion.
+- `cloud-init.yaml` – installs Azure CLI in the VM.
+- `generator.sh` – generates the password, writes it to the existing vault, deploys the Bicep template, then grants the VM identity secret-read permission.
+
+Keep all three files in the same directory because Bicep loads `cloud-init.yaml` relative to `main.bicep`.
 
 ## Prerequisites
 
-1. Azure CLI and Bicep installed; Bash available.
-2. Existing resource group for the lab VM/network/Bastion.
-3. Existing Key Vault name and resource group.
-4. Operator identity has `secrets/set` permission on the vault (for example, Key Vault Secrets Officer under the RBAC model).
-5. After VM creation, grant its managed identity Key Vault Secrets User on the vault, or ensure an automated identity-governance process does so. Wait for role assignment propagation.
+- Azure CLI and Bicep installed on the operator workstation.
+- Bash, Python 3 and OpenSSL available.
+- An existing lab resource group for the VM, VNet and Bastion.
+- An existing Key Vault.
+- The Key Vault must use the **Azure RBAC permission model** for the role assignment in this practical.
+- The operator must have permission to set a secret in the vault (for example, **Key Vault Secrets Officer**) and permission to create role assignments at the vault scope (for example, **Role Based Access Control Administrator** or **Owner**).
+- The operator must have permission to deploy the network, VM and Bastion resources in the lab resource group.
 
-## 1. Run the generator
+> If the vault uses the legacy access-policy permission model, the `Key Vault Secrets User` Azure RBAC assignment will not grant access. Use the equivalent secret `get` access policy instead, or change the vault to Azure RBAC according to your organization's policy.
+
+## 1. Run the deployment script
 
 ```bash
 chmod +x generator.sh
 ./generator.sh
 ```
 
-The script prompts for the lab resource group and existing vault details. It creates a random username and password, writes the password into Key Vault, then deploys the network, Bastion and VM. It prints the generated username and secret name at the end; retrieve the password from the vault when you need it:
+Enter:
+- Lab resource group name.
+- Existing Key Vault name.
+- Resource group containing the Key Vault.
+- Secret name, or press Enter to use `bicep-vm-admin-password`.
+- VM administrator username, or press Enter to use a generated username.
 
-```bash
-az keyvault secret show \
-  --vault-name "<KEY_VAULT_NAME>" \
-  --name "<SECRET_NAME>" \
-  --query value -o tsv
+The script then:
+- Generates a random password locally.
+- Stores the password in the existing Key Vault.
+- Passes the password to Bicep through a temporary parameter file with restrictive permissions.
+- Deploys the VM, its system-assigned identity, VNet, NSG, NIC and Bastion.
+- Reads the VM identity principal ID after deployment.
+- Assigns **Key Vault Secrets User** to that principal at the existing vault scope.
+
+The password is never printed. The temporary parameter file is removed when the script exits.
+
+## 2. Understand the post-deployment role assignment
+
+The VM identity is declared in `main.bicep`:
+
+```bicep
+identity: {
+  type: 'SystemAssigned'
+}
 ```
 
-Avoid copying the password into shared terminals, recordings, or lecture slides.
-
-## 2. Grant/read-check the VM identity
-
-After deployment, obtain the principal ID:
+After the VM has been deployed, the script obtains the principal ID:
 
 ```bash
-VM_ID=$(az vm show -g "<LAB_RESOURCE_GROUP>" -n "vm-bicep-kv-bastion" --query id -o tsv)
-PRINCIPAL_ID=$(az vm show -g "<LAB_RESOURCE_GROUP>" -n "vm-bicep-kv-bastion" --query identity.principalId -o tsv)
-echo "$PRINCIPAL_ID"
+PRINCIPAL_ID=$(az vm show \
+  --resource-group "<LAB_RESOURCE_GROUP>" \
+  --name "vm-bicep-kv-bastion" \
+  --query identity.principalId \
+  --output tsv)
 ```
 
-If permissions are already configured by your administrator, skip role assignment. If they are not, an authorized administrator can grant the minimum read role (this command is shown for teaching only):
+It then assigns the read-only secret role on the existing Key Vault:
 
 ```bash
-VAULT_ID=$(az keyvault show -g "<VAULT_RESOURCE_GROUP>" -n "<KEY_VAULT_NAME>" --query id -o tsv)
+VAULT_ID=$(az keyvault show \
+  --resource-group "<VAULT_RESOURCE_GROUP>" \
+  --name "<KEY_VAULT_NAME>" \
+  --query id \
+  --output tsv)
+
 az role assignment create \
   --assignee-object-id "$PRINCIPAL_ID" \
   --assignee-principal-type ServicePrincipal \
@@ -70,47 +117,120 @@ az role assignment create \
   --scope "$VAULT_ID"
 ```
 
-This is a separate post-deployment step because the VM's system-assigned principal ID does not exist until the VM is created. If the vault uses legacy access policies rather than Azure RBAC, configure the equivalent `get` secret permission instead.
+This is the key sequence for the lesson: **create VM identity first, then grant that identity permission**. The script performs these steps automatically.
 
-## 3. Connect through Azure Bastion
+## 3. Connect to the VM using Bastion
 
 In Azure Portal:
-1. Open the VM `vm-bicep-kv-bastion`.
+
+1. Open `vm-bicep-kv-bastion`.
 2. Select **Connect → Bastion**.
-3. Use the generated administrator username and the password stored in Key Vault.
-4. Connect. The VM does not have a public IP.
+3. Use the VM administrator username printed by the script.
+4. Retrieve the administrator password from the existing Key Vault secret.
+5. Connect.
 
-The Bastion resource may take several minutes to provision. Bastion usage is billable.
+The VM has no public IP. Bastion is the entry point for the administrative session.
 
-## 4. Retrieve the secret from inside the VM using managed identity
-
-Inside the VM, Azure CLI is installed by cloud-init. Run:
+To retrieve the password when needed:
 
 ```bash
-az login --identity
 az keyvault secret show \
   --vault-name "<KEY_VAULT_NAME>" \
   --name "<SECRET_NAME>" \
-  --query value -o tsv
+  --query value \
+  --output tsv
 ```
 
-If this returns `Forbidden`, verify that the VM identity has secret-read permission on the vault, that the vault's authorization model matches the configured permission, and allow time for role propagation. Also check Key Vault networking/firewall rules.
+Do not paste the password into shared terminals, recordings or lecture slides.
 
-## 5. Verify network and identity
+## 4. Read the secret from inside the VM using managed identity
 
-From your workstation:
+Allow a few minutes for Azure RBAC role-assignment propagation. Connect through Bastion, then run inside the Ubuntu VM:
 
 ```bash
-az vm show -g "<LAB_RESOURCE_GROUP>" -n vm-bicep-kv-bastion \
-  --query "{identity:identity,publicIP:publicIps,privateIP:privateIps}" -o json
-az network bastion show -g "<LAB_RESOURCE_GROUP>" -n bastion-bicep-lab \
-  --query "{name:name,state:provisioningState,sku:sku.name}" -o json
+az login --identity
 ```
+
+Read the secret:
+
+```bash
+az keyvault secret show \
+  --vault-name "<KEY_VAULT_NAME>" \
+  --name "<SECRET_NAME>" \
+  --query value \
+  --output tsv
+```
+
+This command uses the VM's system-assigned managed identity. No client secret, service-principal password or interactive user login is required.
+
+If the command returns `Forbidden`, check:
+- The role assignment exists at the correct Key Vault scope.
+- The role is `Key Vault Secrets User`.
+- The Key Vault uses Azure RBAC rather than legacy access policies.
+- Role-assignment propagation has completed.
+- Key Vault firewall/network rules allow the VM to reach the vault endpoint.
+
+## 5. Verify deployment and role assignment
+
+From the operator workstation:
+
+```bash
+az vm show \
+  --resource-group "<LAB_RESOURCE_GROUP>" \
+  --name "vm-bicep-kv-bastion" \
+  --query "{identity:identity,publicIP:publicIps,privateIP:privateIps}" \
+  --output json
+```
+
+Get the principal ID:
+
+```bash
+PRINCIPAL_ID=$(az vm show \
+  -g "<LAB_RESOURCE_GROUP>" \
+  -n "vm-bicep-kv-bastion" \
+  --query identity.principalId \
+  -o tsv)
+```
+
+Check role assignments for that identity:
+
+```bash
+VAULT_ID=$(az keyvault show \
+  -g "<VAULT_RESOURCE_GROUP>" \
+  -n "<KEY_VAULT_NAME>" \
+  --query id -o tsv)
+
+az role assignment list \
+  --assignee "$PRINCIPAL_ID" \
+  --scope "$VAULT_ID" \
+  --query "[].{role:roleDefinitionName,scope:scope,principalId:principalId}" \
+  --output table
+```
+
+Check Bastion:
+
+```bash
+az network bastion show \
+  --resource-group "<LAB_RESOURCE_GROUP>" \
+  --name "bastion-bicep-lab" \
+  --query "{name:name,state:provisioningState,sku:sku.name}" \
+  --output json
+```
+
+## Security notes
+
+- The Key Vault is pre-existing and is not deleted by this practical.
+- The VM receives only secret-read permission through **Key Vault Secrets User**. It does not receive permission to create, update or delete secrets.
+- The operator needs separate permission to write the initial password secret and create the role assignment.
+- Password-based SSH is enabled for this teaching lab so the VM can be accessed with the generated username/password through Bastion. For production, prefer SSH keys or Microsoft Entra SSH login and disable password authentication.
+- Bastion and its public IP incur charges while provisioned. Review pricing and remove lab resources when finished.
 
 ## Cleanup
 
-Delete only the dedicated lab resource group. Do not delete the existing Key Vault:
+Delete only the dedicated lab resource group. Do **not** delete the existing Key Vault:
 
 ```bash
 az group delete --name "<LAB_RESOURCE_GROUP>" --yes --no-wait
 ```
+
+The role assignment is scoped to the existing Key Vault, so deleting the lab resource group does not remove that assignment. If you want to clean it up too, remove the role assignment for the VM principal before deleting the VM or record the principal ID first.

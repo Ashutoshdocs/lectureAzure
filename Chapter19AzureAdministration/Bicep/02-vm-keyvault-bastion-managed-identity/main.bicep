@@ -10,12 +10,6 @@ param adminUsername string
 @secure()
 param adminPassword string
 
-@description('Name of the already existing Key Vault. This template does not create or modify the vault.')
-param keyVaultName string
-
-@description('Secret name populated by generator.sh. The VM identity reads this secret after permission is granted.')
-param secretName string
-
 resource vnet 'Microsoft.Network/virtualNetworks@2024-05-01' = {
   name: vnetName
   location: location
@@ -170,5 +164,3 @@ output vmName string = vm.name
 output vmPrincipalId string = vm.identity.principalId
 output privateIp string = nic.properties.ipConfigurations[0].properties.privateIPAddress
 output bastionName string = bastion.name
-output keyVaultName string = keyVaultName
-output secretName string = secretName
