@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Azure PowerShell | App Service Lab</title>
+<style>
+:root{--navy:#10264a;--blue:#1769aa;--cyan:#24a6c7;--ink:#1d2b3a;--muted:#637386;--paper:#f4f8fc;--line:#dce6f0}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--paper);line-height:1.6}
+header{padding:18px 7%;color:white;background:linear-gradient(115deg,#10264a,#1769aa);font-weight:700}
+.brand{display:flex;align-items:center;gap:12px}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#ffffff29;font-size:20px}
+.hero{padding:68px 7% 76px;color:white;background:radial-gradient(circle at 85% 15%,#24a6c755,transparent 28%),linear-gradient(115deg,#10264a,#1769aa)}
+.eyebrow{color:#9fe8f4;text-transform:uppercase;letter-spacing:2px;font-size:12px;font-weight:700}
+h1{max-width:780px;margin:12px 0;font-size:clamp(34px,5vw,58px);line-height:1.08}.hero p{max-width:680px;color:#dbeaf7;font-size:18px}
+.pill{display:inline-block;margin-top:18px;padding:8px 14px;border:1px solid #ffffff66;border-radius:999px;font-size:13px}
+main{width:min(1100px,86%);margin:-30px auto 60px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card,.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 28px #10264a0f}
+.card{padding:22px}.number{color:var(--blue);font-size:13px;font-weight:800;letter-spacing:1px}
+.card h2{margin:7px 0 4px;font-size:19px}.card p,.panel>p{margin:0;color:var(--muted);font-size:14px}
+.panel{margin-top:22px;padding:28px}.panel h2{margin:0 0 8px;color:var(--navy);font-size:24px}
+.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}
+.step{padding:18px;border-radius:12px;background:#f7fafd;border:1px solid var(--line)}
+.step strong{display:block;color:var(--navy)}.step span{color:var(--muted);font-size:14px}
+.status{display:flex;align-items:center;gap:10px;margin-top:20px;padding:14px 16px;border-radius:12px;background:#eaf7f2;color:#176b4a;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#1b9a67;box-shadow:0 0 0 4px #1b9a6722}
+footer{text-align:center;color:#7b8998;padding:28px 7%;font-size:13px}
+@media(max-width:760px){.cards,.steps{grid-template-columns:1fr}main{width:90%}.hero{padding-top:52px}.panel{padding:21px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="mark">☁</span><span>Cloud Learning Lab</span></div></header>
+<section class="hero">
+<div class="eyebrow">Module 13 · Azure PowerShell</div>
+<h1>Deploy an Azure Web App</h1>
+<p>A practical introduction to Azure App Service using PowerShell. Create the hosting plan, deploy a Linux Web App, configure application settings, and publish your own HTML content.</p>
+<span class="pill">Azure App Service · Linux · Basic tier</span>
+</section>
+<main>
+<section class="cards">
+<article class="card"><div class="number">01 / COMPUTE</div><h2>App Service Plan</h2><p>Defines the compute resources, pricing tier, and scale capacity used by the web app.</p></article>
+<article class="card"><div class="number">02 / HOSTING</div><h2>Linux Web App</h2><p>Provides a managed hosting platform for your website without managing a virtual machine.</p></article>
+<article class="card"><div class="number">03 / DEPLOYMENT</div><h2>Publish HTML</h2><p>Package website files into a ZIP archive and publish them to App Service.</p></article>
+</section>
+<section class="panel">
+<h2>What this lab demonstrates</h2>
+<p>The website you are viewing is the sample application deployed during the Azure PowerShell practical.</p>
+<div class="steps">
+<div class="step"><strong>Create the hosting plan</strong><span>Choose the App Service tier and worker capacity.</span></div>
+<div class="step"><strong>Create the Web App</strong><span>Provision a managed Linux application endpoint.</span></div>
+<div class="step"><strong>Configure app settings</strong><span>Set application-level environment configuration.</span></div>
+<div class="step"><strong>Deploy website files</strong><span>Upload a ZIP package with index.html at its root.</span></div>
+</div>
+<div class="status"><span class="dot"></span> Sample HTML application is ready to be hosted on Azure App Service.</div>
+</section>
+</main>
+<footer>Azure PowerShell Training · Module 13 · App Service</footer>
+</body></html>
