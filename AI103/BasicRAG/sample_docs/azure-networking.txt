@@ -1,0 +1,11 @@
+# Azure Networking — sample knowledge document
+
+An Azure Virtual Network (VNet) is a logically isolated network in Azure. It enables Azure resources such as virtual machines to communicate privately.
+
+A subnet divides a VNet address space into smaller network segments. Resources are deployed into subnets.
+
+A Network Security Group (NSG) contains security rules that allow or deny inbound and outbound network traffic. Rules use properties such as source, destination, port, protocol, and priority. NSGs can be associated with subnets or network interfaces.
+
+Azure Firewall is a managed, centralized network security service. It provides capabilities such as network rules, application rules, and centralized traffic filtering. An NSG is commonly used for distributed subnet or NIC-level filtering; Azure Firewall is used for centralized network security and traffic inspection.
+
+VNet peering connects two VNets over the Microsoft backbone network. Peered VNets can communicate using private IP addresses, subject to routing and security rules. Peering is not transitive by default.
