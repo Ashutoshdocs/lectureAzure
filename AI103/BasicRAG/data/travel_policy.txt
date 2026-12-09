@@ -1,0 +1,31 @@
+Contoso Ltd - Employee Travel Policy (Sample, v2.1)
+
+1. Booking
+All flights must be booked through the Contoso Travel portal at least 14 days before departure.
+Bookings made less than 7 days before departure need manager approval.
+Economy class is standard for flights under 6 hours. Premium economy is allowed for flights over 6 hours.
+Business class requires VP approval and is only allowed for flights over 10 hours.
+
+2. Hotels
+The nightly hotel limit is USD 200 in most cities.
+The limit is USD 300 in New York, London, Tokyo and Singapore.
+In India, the nightly limit is INR 9,000 in Mumbai, Delhi and Bengaluru, and INR 6,000 in other cities.
+Employees should choose hotels from the preferred hotel list where available.
+
+3. Meals and Per Diem
+The daily meal allowance is USD 75 for international travel and INR 2,500 for domestic travel in India.
+Alcohol is not reimbursable.
+Client entertainment must be pre-approved and is limited to USD 100 per person.
+
+4. Ground Transport
+Use public transport or app-based taxis where practical.
+Car rentals are allowed only when cheaper than taxis or when travelling with 3 or more colleagues.
+Personal car use is reimbursed at INR 12 per km in India.
+
+5. Expenses
+Submit all receipts in the expense tool within 30 days of returning.
+Late submissions after 60 days are not reimbursed.
+Receipts are required for any single expense above USD 25 or INR 1,000.
+
+6. Support
+For travel emergencies, call the 24x7 Contoso Travel desk at +1-555-0100 or email travel@contoso.example.
