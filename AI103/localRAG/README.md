@@ -218,6 +218,16 @@ Run tests with `pytest`.
 - **API:** wrap `rag.pipeline.ask()` in a small FastAPI endpoint to use it from other apps.
 - **Multiple knowledge bases:** set a different `COLLECTION` per project in `.env`.
 
+```
+If something fails on Linux:
+
+The setup script says venv is missing (common on Ubuntu/Debian): run sudo apt install python3-venv python3-pip, then bash setup.sh again.
+It needs Python 3.10 or newer. Check with python3 --version.
+Ollama isn't running: the Linux installer normally starts it in the background. If it isn't running, use sudo systemctl start ollama, or run ollama serve in a separate terminal.
+You have an NVIDIA GPU: Ollama uses it automatically if the drivers are installed. Without one it runs on the CPU, which is slower but works.
+```
+
+
 ## License
 
 MIT. Use it however you like.
