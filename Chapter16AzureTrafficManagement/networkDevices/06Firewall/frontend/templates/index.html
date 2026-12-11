@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Azure Firewall Demo</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:rgba(255,255,255,.045); --border:rgba(255,255,255,.09);
+    --text:#e7ecf7; --muted:#8b95b0; --blue:#2f8cff; --cyan:#22d3ee;
+    --green:#22c55e; --red:#f43f5e; --amber:#f59e0b; --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 10% -10%,#1d3a8a55,transparent),
+               radial-gradient(900px 500px at 110% 10%,#0e749055,transparent),var(--bg);
+    color:var(--text);min-height:100vh;
+  }
+  .wrap{max-width:1200px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;
+        background:linear-gradient(135deg,var(--blue),var(--cyan));box-shadow:0 8px 30px #2f8cff55}
+  h1{font-size:22px;font-weight:650;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;
+        background:var(--panel);border:1px solid var(--border);font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+  .dot.ok{background:var(--green);box-shadow:0 0 0 4px #22c55e22}
+  .dot.bad{background:var(--red);box-shadow:0 0 0 4px #f43f5e22}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+        padding:20px;backdrop-filter:blur(8px)}
+  .card h2{font-size:15px;font-weight:600;margin-bottom:4px}
+  .card .hint{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+  .grid{display:grid;gap:18px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g4{grid-template-columns:repeat(4,1fr)}
+  @media(max-width:900px){.g2,.g4{grid-template-columns:1fr 1fr}}
+  @media(max-width:600px){.g2,.g4{grid-template-columns:1fr}}
+
+  /* Topology */
+  .topo{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 4px 4px;overflow-x:auto}
+  .node{flex:0 0 auto;width:150px;text-align:center;padding:14px 10px;border-radius:14px;
+        background:#ffffff08;border:1px solid var(--border);transition:.3s}
+  .node .ic{font-size:26px;margin-bottom:6px}
+  .node b{display:block;font-size:13px}
+  .node small{color:var(--muted);font-size:11.5px;font-family:ui-monospace,Consolas,monospace}
+  .node.fw{border-color:#f59e0b66;background:#f59e0b12}
+  .node.live{border-color:#22c55e88;box-shadow:0 0 24px #22c55e22}
+  .node.dead{border-color:#f43f5e88}
+  .link{flex:1 1 40px;min-width:40px;height:2px;position:relative;background:#ffffff1a;border-radius:2px}
+  .link span{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--muted);white-space:nowrap}
+  .link.flow::after{content:"";position:absolute;top:-3px;left:0;width:8px;height:8px;border-radius:50%;
+        background:var(--cyan);box-shadow:0 0 10px var(--cyan);animation:move 1.6s linear infinite}
+  .link.down{background:#f43f5e55}
+  @keyframes move{from{left:0}to{left:calc(100% - 8px)}}
+
+  /* Stats */
+  .stat .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+  .stat .v{font-size:20px;font-weight:650;margin-top:6px;font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+  .stat .v.sm{font-size:15px}
+
+  /* Tests */
+  .tests{display:grid;gap:10px}
+  .test{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;
+        border-radius:12px;background:#ffffff06;border:1px solid var(--border)}
+  .test .l{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .test .l b{font-size:13.5px}
+  .test .l small{color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:330px}
+  .badge{font-size:11.5px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .b-exp{background:#ffffff10;color:var(--muted)}
+  .b-allow{background:#22c55e22;color:#4ade80}
+  .b-deny{background:#f43f5e22;color:#fb7185}
+  .b-run{background:#2f8cff22;color:#7cb4ff}
+  .right{display:flex;align-items:center;gap:8px}
+
+  button{font:inherit;cursor:pointer;border:none;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:600;
+         color:#fff;background:linear-gradient(135deg,var(--blue),#5b6cff);transition:.15s}
+  button:hover{filter:brightness(1.12);transform:translateY(-1px)}
+  button.ghost{background:#ffffff0d;border:1px solid var(--border);color:var(--text)}
+  button.icon{padding:6px 10px;font-size:14px}
+  button.danger{background:#f43f5e22;color:#fb7185}
+
+  /* Inventory */
+  form.add{display:grid;grid-template-columns:2fr 1.3fr 1fr 1fr auto;gap:10px;margin-bottom:16px}
+  @media(max-width:700px){form.add{grid-template-columns:1fr 1fr}}
+  input{font:inherit;font-size:13.5px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);
+        background:#0006;color:var(--text);outline:none;width:100%}
+  input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #2f8cff33}
+  .toolbar{display:flex;gap:10px;margin-bottom:12px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.5px;
+     padding:10px 8px;border-bottom:1px solid var(--border)}
+  td{padding:11px 8px;border-bottom:1px solid #ffffff0a}
+  tr{transition:background .2s}
+  tbody tr:hover{background:#ffffff06}
+  tr.new{animation:flash 1.2s}
+  @keyframes flash{from{background:#22c55e33}to{background:transparent}}
+  .cat{font-size:11.5px;padding:3px 9px;border-radius:999px;background:#2f8cff1f;color:#8fbaff}
+  .stock{display:inline-flex;align-items:center;gap:6px}
+  .low{color:var(--amber)}
+  .empty{color:var(--muted);text-align:center;padding:30px}
+
+  .toast{position:fixed;right:20px;bottom:20px;padding:12px 16px;border-radius:12px;background:#111a33;
+         border:1px solid var(--border);font-size:13px;opacity:0;transform:translateY(10px);transition:.3s;max-width:360px}
+  .toast.show{opacity:1;transform:none}
+  footer{margin-top:26px;color:var(--muted);font-size:12px;text-align:center}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:#ffffff10;padding:2px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Azure Firewall Demo</h1>
+        <div class="sub">DNAT · Network rules · Application rules — live from inside the VNet</div>
+      </div>
+    </div>
+    <div class="pill"><span class="dot" id="dbDot"></span><span id="dbPill">Checking database…</span></div>
+  </header>
+
+  <!-- Topology -->
+  <div class="card" style="margin-bottom:18px">
+    <h2>Traffic path</h2>
+    <div class="hint">Every hop below passes through Azure Firewall — nothing in the VNet has a public IP.</div>
+    <div class="topo">
+      <div class="node live"><div class="ic">💻</div><b>Your browser</b><small>Internet</small></div>
+      <div class="link flow"><span>HTTP :80</span></div>
+      <div class="node fw live"><div class="ic">🛡️</div><b>Azure Firewall</b><small id="fwIp">DNAT → 10.0.2.4</small></div>
+      <div class="link flow"><span>DNAT</span></div>
+      <div class="node live"><div class="ic">🖥️</div><b>vm-frontend</b><small id="feIp">10.0.2.4</small></div>
+      <div class="link" id="dbLink"><span>TCP 3306 via FW</span></div>
+      <div class="node" id="dbNode"><div class="ic">🗄️</div><b>vm-mysql</b><small id="dbIp">10.0.3.4</small></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid g4" style="margin-bottom:18px">
+    <div class="card stat"><div class="k">Served by</div><div class="v sm" id="sHost">—</div></div>
+    <div class="card stat"><div class="k">Client IP seen by app</div><div class="v sm" id="sClient">—</div></div>
+    <div class="card stat"><div class="k">MySQL version</div><div class="v sm" id="sVer">—</div></div>
+    <div class="card stat"><div class="k">DB latency</div><div class="v" id="sLat">—</div></div>
+  </div>
+
+  <!-- Tests -->
+  <div class="grid g2" style="margin-bottom:18px">
+    <div class="card">
+      <h2>Application rules — outbound web</h2>
+      <div class="hint">The frontend VM tries to open each site. Traffic leaves via the firewall (0.0.0.0/0 route).</div>
+      <div class="tests" id="egressTests"></div>
+      <div style="margin-top:14px;display:flex;gap:10px">
+        <button onclick="runEgress()">▶ Run all</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Network rules — frontend ➜ MySQL VM</h2>
+      <div class="hint">Raw TCP connects from 10.0.2.4 to 10.0.3.4. Only port 3306 is allowed.</div>
+      <div class="tests" id="tcpTests"></div>
+      <div style="margin-top:14px;display:flex;gap:10px">
+        <button onclick="runTcp()">▶ Run all</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory -->
+  <div class="card">
+    <h2>Inventory (stored in MySQL on vm-mysql)</h2>
+    <div class="hint">Every action below is a SQL query crossing the firewall network rule.</div>
+    <form class="add" id="addForm">
+      <input id="fName" placeholder="Product name" required maxlength="100">
+      <input id="fCat" placeholder="Category" maxlength="50">
+      <input id="fPrice" placeholder="Price ₹" type="number" step="0.01" min="0" required>
+      <input id="fStock" placeholder="Stock" type="number" min="0" value="10">
+      <button type="submit">＋ Add</button>
+    </form>
+    <div class="toolbar">
+      <input id="search" placeholder="🔎  Search products…" oninput="render()">
+      <button class="ghost" onclick="loadProducts()">↻ Refresh</button>
+    </div>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <footer>Rules: <code>DNAT FW:80 → 10.0.2.4:80</code> · <code>Network 10.0.2.4 → 10.0.3.4:3306 Allow</code> ·
+    <code>App *.google.com Allow</code> · <code>App *.youtube.com Deny</code></footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EGRESS = [
+  {id:"google",  label:"Google",          url:"https://www.google.com",  expect:"allow"},
+  {id:"youtube", label:"YouTube",         url:"https://www.youtube.com", expect:"deny"},
+  {id:"ubuntu",  label:"Ubuntu archive",  url:"http://archive.ubuntu.com", expect:"allow"},
+  {id:"bing",    label:"Bing (no rule)",  url:"https://www.bing.com",    expect:"deny"},
+];
+const TCP = [
+  {id:"mysql", label:"MySQL  :3306", expect:"allow"},
+  {id:"ssh",   label:"SSH    :22",   expect:"deny"},
+  {id:"http",  label:"HTTP   :80",   expect:"deny"},
+];
+let products = [], lastAdded = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inr = n => "₹" + Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function toast(msg, ok=true){
+  const t=$("toast"); t.innerHTML=(ok?"✅ ":"⚠️ ")+esc(msg); t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2600);
+}
+
+function testRow(prefix, t){
+  return `<div class="test"><div class="l"><b>${esc(t.label)}</b><small id="${prefix}-${t.id}-d">${esc(t.url||"10.0.3.4")}</small></div>
+    <div class="right"><span class="badge b-exp">expected: ${t.expect}</span>
+    <span class="badge b-exp" id="${prefix}-${t.id}-b">not run</span>
+    <button class="ghost icon" onclick="${prefix==='e'?'testEgress':'testTcp'}('${t.id}')">▶</button></div></div>`;
+}
+$("egressTests").innerHTML = EGRESS.map(t=>testRow("e",t)).join("");
+$("tcpTests").innerHTML    = TCP.map(t=>testRow("t",t)).join("");
+
+function setBadge(prefix,id,state,detail){
+  const b=$(`${prefix}-${id}-b`), d=$(`${prefix}-${id}-d`);
+  b.className="badge "+({allow:"b-allow",deny:"b-deny",run:"b-run"}[state]);
+  b.textContent = state==="run" ? "testing…" : state==="allow" ? "✓ ALLOWED" : "✕ BLOCKED";
+  if(detail){ d.textContent=detail; d.title=detail; }
+}
+async function testEgress(id){
+  setBadge("e",id,"run");
+  try{
+    const r=await (await fetch(`/api/egress/${id}`)).json();
+    setBadge("e",id,r.allowed?"allow":"deny",
+      r.allowed?`HTTP ${r.status} in ${r.ms} ms`:`${r.detail||"denied"} (${r.ms} ms)`);
+  }catch(e){ setBadge("e",id,"deny","request failed"); }
+}
+async function testTcp(id){
+  setBadge("t",id,"run");
+  try{
+    const r=await (await fetch(`/api/tcp/${id}`)).json();
+    setBadge("t",id,r.allowed?"allow":"deny",`${r.host}:${r.port} — ${r.detail} (${r.ms} ms)`);
+  }catch(e){ setBadge("t",id,"deny","request failed"); }
+}
+const runEgress = () => EGRESS.forEach(t=>testEgress(t.id));
+const runTcp    = () => TCP.forEach(t=>testTcp(t.id));
+
+async function health(){
+  try{
+    const h=await (await fetch("/api/health")).json();
+    $("sHost").textContent=`${h.frontend_host} (${h.frontend_ip})`;
+    $("sClient").textContent=h.client_ip_seen;
+    $("feIp").textContent=h.frontend_ip; $("dbIp").textContent=h.db_host;
+    const ok=h.db_ok;
+    $("dbDot").className="dot "+(ok?"ok":"bad");
+    $("dbPill").textContent= ok?`MySQL connected · ${h.db_hostname}`:"MySQL unreachable";
+    $("sVer").textContent= ok?h.db_version:"—";
+    $("sLat").textContent= `${h.db_latency_ms} ms`;
+    $("dbNode").className="node "+(ok?"live":"dead");
+    $("dbLink").className="link "+(ok?"flow":"down");
+    if(!ok) $("sVer").title=h.db_error;
+  }catch(e){ $("dbPill").textContent="Frontend API unreachable"; $("dbDot").className="dot bad"; }
+}
+
+async function loadProducts(){
+  const res=await fetch("/api/products"); const data=await res.json();
+  if(!res.ok){ $("rows").innerHTML=`<tr><td colspan="6" class="empty">⚠️ ${esc(data.error)}</td></tr>`; return; }
+  products=data; render();
+}
+function render(){
+  const q=$("search").value.toLowerCase();
+  const list=products.filter(p=>(p.name+" "+p.category).toLowerCase().includes(q));
+  if(!list.length){ $("rows").innerHTML=`<tr><td colspan="6" class="empty">No products</td></tr>`; return; }
+  $("rows").innerHTML=list.map(p=>`
+    <tr class="${p.id===lastAdded?"new":""}">
+      <td style="color:var(--muted)">${p.id}</td>
+      <td>${esc(p.name)}</td>
+      <td><span class="cat">${esc(p.category)}</span></td>
+      <td>${inr(p.price)}</td>
+      <td><span class="stock">
+        <button class="ghost icon" onclick="stock(${p.id},-1)">−</button>
+        <b class="${p.stock<10?"low":""}" style="min-width:28px;text-align:center">${p.stock}</b>
+        <button class="ghost icon" onclick="stock(${p.id},1)">＋</button></span></td>
+      <td style="text-align:right"><button class="danger icon" onclick="del(${p.id})">🗑</button></td>
+    </tr>`).join("");
+  lastAdded=null;
+}
+async function stock(id,delta){
+  const r=await fetch(`/api/products/${id}/stock`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({delta})});
+  r.ok ? loadProducts() : toast("Update failed",false);
+}
+async function del(id){
+  if(!confirmDelete(id)) return;
+  const r=await fetch(`/api/products/${id}`,{method:"DELETE"});
+  if(r.ok){ toast("Deleted from MySQL"); loadProducts(); } else toast("Delete failed",false);
+}
+// Two-click delete instead of a blocking confirm() dialog
+let pendingDel=null;
+function confirmDelete(id){
+  if(pendingDel===id){ pendingDel=null; return true; }
+  pendingDel=id; toast("Click 🗑 again to confirm delete", false);
+  setTimeout(()=>{ if(pendingDel===id) pendingDel=null; },3000);
+  return false;
+}
+$("addForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const body={name:$("fName").value,category:$("fCat").value||"General",price:$("fPrice").value,stock:$("fStock").value||0};
+  const r=await fetch("/api/products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json();
+  if(r.ok){ lastAdded=d.id; toast(`Saved to MySQL (id ${d.id})`); e.target.reset(); $("fStock").value=10; loadProducts(); }
+  else toast(d.error||"Insert failed",false);
+});
+
+health(); loadProducts(); setInterval(health,10000);
+</script>
+</body>
+</html>

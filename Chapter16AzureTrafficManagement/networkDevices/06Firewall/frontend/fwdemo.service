@@ -1,0 +1,14 @@
+[Unit]
+Description=Azure Firewall Demo - Flask frontend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/fwdemo.env
+WorkingDirectory=/opt/fwdemo
+ExecStart=/usr/bin/gunicorn --workers 2 --threads 4 --timeout 30 --bind 0.0.0.0:80 app:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
