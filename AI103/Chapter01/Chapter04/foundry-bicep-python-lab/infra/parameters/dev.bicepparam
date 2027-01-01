@@ -1,6 +1,6 @@
 using '../main.bicep'
 
-param projectName = 'foundry-project'
+param projectName = 'foundry-projectblaze'
 param modelDeploymentName = 'chat-model'
 
 // To use another model, change these together. Check availability in the
