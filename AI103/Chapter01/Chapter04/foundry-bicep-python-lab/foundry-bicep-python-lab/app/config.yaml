@@ -1,0 +1,8 @@
+system_prompt: |
+  You are a helpful assistant.
+  Answer clearly and accurately.
+  Keep responses concise unless the user asks for detail.
+
+# Question/answer pairs to resend with each request. Older ones are dropped,
+# which stops a long chat from costing more and more per message.
+max_turns: 20

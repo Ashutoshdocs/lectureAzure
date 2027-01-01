@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Foundry chat lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <h1>Foundry chat lab</h1>
+    <p>Deployment <code>{{ deployment }}</code></p>
+    <button id="reset" type="button">New chat</button>
+  </header>
+  <main>
+    <section class="chat" aria-label="Chat">
+      <div id="log" role="log" aria-live="polite">
+        <p id="empty">Ask something, then ask “What was my previous question?” to see the history at work.</p>
+      </div>
+      <form id="form">
+        <label for="input" class="sr">Message</label>
+        <textarea id="input" rows="2" maxlength="{{ limit }}" placeholder="Type a message. Enter sends, Shift+Enter adds a line." autofocus></textarea>
+        <button id="send">Send</button>
+      </form>
+    </section>
+    <aside aria-label="Message history">
+      <h2>What Python sends</h2>
+      <p>The model remembers nothing. Each request resends this list, with your new message added at the end.</p>
+      <ol id="sent"></ol>
+      <p id="usage">Token counts appear after a reply from the model.</p>
+    </aside>
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

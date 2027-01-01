@@ -1,3 +1,5 @@
+> **Original lab notes, kept for reference.** The project has changed since: follow `foundry-bicep-python-lab/README.md` for the current commands and code.
+
 # Microsoft Foundry: Infrastructure as Code with Bicep and Client-Side Python Orchestration
 
 > **Lab guide based on the code-walkthrough transcript.** This README
