@@ -1,0 +1,4 @@
+azure-ai-projects>=2.12,<3
+azure-identity>=1.27
+openai>=3.77
+pytest>=9.1
